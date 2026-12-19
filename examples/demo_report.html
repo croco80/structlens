@@ -1,0 +1,1567 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>StructLens Report — Game_Player</title>
+<style>
+:root { --bg:#0b1120; --panel:#111827; --border:#1f2937; --text:#e5e7eb; --muted:#94a3b8; --accent:#38bdf8; }
+* { box-sizing:border-box; }
+body { margin:0; padding:24px; background:var(--bg); color:var(--text); font-family:Inter,system-ui,-apple-system,Segoe UI,sans-serif; line-height:1.45; }
+.wrap { max-width:1280px; margin:0 auto; }
+header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:16px; margin-bottom:20px; border-bottom:1px solid var(--border); padding-bottom:16px; }
+h1 { margin:0; font-size:1.5rem; letter-spacing:-0.02em; }
+h1 span { color:var(--accent); }
+.stats { display:flex; gap:12px; flex-wrap:wrap; }
+.stat { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:8px 14px; font-size:0.85rem; }
+.stat b { display:block; font-size:1.1rem; color:#fff; }
+.toolbar { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-bottom:18px; }
+.nav-pill { text-decoration:none; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:999px; padding:5px 12px; font-size:0.84rem; }
+.nav-pill:hover { border-color:var(--accent); }
+#search { margin-left:auto; background:var(--panel); border:1px solid var(--border); color:#fff; border-radius:8px; padding:7px 12px; min-width:240px; }
+.card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:20px; transition:box-shadow .25s; }
+.card.flash { box-shadow:0 0 0 2px var(--accent); }
+.card-head { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:12px; }
+.card-head h2 { margin:0 0 4px 0; font-size:1.2rem; }
+.rtti-badge { background:#1e1b4b; border:1px solid #4338ca; color:#c7d2fe; padding:5px 10px; border-radius:8px; font-size:0.82rem; }
+.byte-strip { display:flex; height:26px; border-radius:8px; overflow:hidden; border:1px solid var(--border); margin-bottom:14px; }
+.byte-seg { display:flex; align-items:center; justify-content:center; font-size:0.68rem; font-weight:600; color:#0b1120; overflow:hidden; white-space:nowrap; border-right:1px solid rgba(11,17,32,.35); }
+.byte-seg.pad { opacity:.4; color:#cbd5e1; }
+.table-scroll { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:0.85rem; }
+th { text-align:left; color:var(--muted); font-weight:600; border-bottom:1px solid var(--border); padding:8px 8px; }
+td { border-bottom:1px solid #172033; padding:7px 8px; vertical-align:middle; }
+.pad-row { opacity:0.55; }
+.mono { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; }
+.strong { font-weight:600; color:#f8fafc; }
+.muted { color:var(--muted); }
+.type-pill { display:inline-block; border:1px solid; border-radius:6px; padding:1px 7px; font-family:ui-monospace,Consolas,monospace; font-size:0.8rem; }
+.ptr-link { text-decoration:none; }
+.chip { display:inline-block; background:#1e293b; border-radius:5px; padding:1px 6px; font-size:0.74rem; font-family:ui-monospace,Consolas,monospace; color:#cbd5e1; margin-right:3px; }
+.chip.mask { background:#500724; color:#f9a8d4; }
+.chip.prof { background:#064e3b; color:#6ee7b7; }
+.chip.hot { background:#7c2d12; color:#fdba74; }
+.heat-bar,.conf-bar { height:5px; width:72px; background:#1f2937; border-radius:999px; overflow:hidden; margin-top:3px; }
+.heat-bar div { height:100%; background:#f59e0b; }
+.conf-bar div { height:100%; background:#10b981; }
+.vt-box { margin-top:14px; border-top:1px solid var(--border); padding-top:12px; }
+.vt-box h4 { margin:0 0 8px 0; font-size:0.95rem; }
+.vt-method { background:#0f172a; border:1px solid var(--border); border-radius:8px; padding:6px 10px; margin-bottom:6px; }
+.vt-method summary { cursor:pointer; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+.vt-sig { color:#93c5fd; }
+.disasm { margin:8px 0 2px 0; padding:8px; background:#020617; border-radius:6px; font-size:0.78rem; color:#cbd5e1; overflow-x:auto; }
+.export-card { background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:18px; }
+.tabs { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:10px; }
+.tab-btn { background:#0f172a; color:var(--muted); border:1px solid var(--border); border-radius:8px; padding:6px 12px; cursor:pointer; font-size:0.84rem; }
+.tab-btn.active { background:#1e293b; color:#fff; border-color:var(--accent); }
+.copy-btn { margin-left:auto; background:var(--accent); color:#0b1120; border:none; border-radius:8px; padding:6px 14px; font-weight:600; cursor:pointer; }
+.code-pane { display:none; margin:0; padding:14px; background:#020617; border:1px solid var(--border); border-radius:10px; overflow-x:auto; font-size:0.8rem; max-height:540px; }
+.code-pane.active { display:block; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Struct<span>Lens</span> Interactive Memory Map</h1>
+      <div class="muted">Live Semantic Struct, RTTI &amp; VTable Reconstructor</div>
+    </div>
+    <div class="stats">
+      <div class="stat"><b>2</b>Structs</div>
+      <div class="stat"><b>17</b>Typed Fields</div>
+      <div class="stat"><b>1</b>Pointer Edges</div>
+      <div class="stat"><b>192</b>Live Accesses</div>
+      <div class="stat"><b>82%</b>Avg Confidence</div>
+    </div>
+  </header>
+
+  <div class="toolbar">
+    <a class="nav-pill" href="#struct-Game_Inventory" onclick="jumpStruct('struct-Game_Inventory')">Game_Inventory <span class="muted">0x80</span></a><a class="nav-pill" href="#struct-Game_Player" onclick="jumpStruct('struct-Game_Player')">Game_Player <span class="muted">0xA0</span></a>
+    <input id="search" type="search" placeholder="Filter fields (name, type, offset)..." oninput="filterFields(this.value)" />
+  </div>
+
+  <section class="card" id="struct-Game_Player"><div class="card-head"><div><h2>Game_Player</h2><span class="mono muted">@ 0x200000000 &middot; 0xA0 (160 bytes)</span></div><div class="rtti-badge">RTTI (msvc_x64): <code>Game::Player : Game::CombatActor, Game::Entity</code></div></div><div class="byte-strip"><div class="byte-seg" style="width:5.00%;background:#a855f7" title="0x0000 (8B) void** vtable | val=0x1400031f8"></div><div class="byte-seg pad" style="width:10.00%;background:#334155" title="0x0008 (16B) uint8_t pad_0x0008"></div><div class="byte-seg" style="width:2.50%;background:#38bdf8" title="0x0018 (4B) float flt_0x0018 | val=87.5f"></div><div class="byte-seg" style="width:2.50%;background:#38bdf8" title="0x001C (4B) float flt_0x001C | val=100f"></div><div class="byte-seg" style="width:2.50%;background:#60a5fa" title="0x0020 (4B) uint32_t u32_0x0020 | val=1"></div><div class="byte-seg" style="width:2.50%;background:#ec4899" title="0x0024 (4B) uint32_t flags_0x0024 | val=0x5"></div><div class="byte-seg" style="width:5.00%;background:#f59e0b" title="0x0028 (8B) Game_Inventory* p_game_inventory_0x28 | val=0x200000200"></div><div class="byte-seg" style="width:2.50%;background:#38bdf8" title="0x0030 (4B) float flt_0x0030 | val=12.5f"></div><div class="byte-seg" style="width:2.50%;background:#38bdf8" title="0x0034 (4B) float flt_0x0034 | val=64f"></div><div class="byte-seg" style="width:2.50%;background:#38bdf8" title="0x0038 (4B) float flt_0x0038 | val=-8.25f"></div><div class="byte-seg pad" style="width:2.50%;background:#334155" title="0x003C (4B) uint8_t pad_0x003C"></div><div class="byte-seg" style="width:1.20%;background:#60a5fa" title="0x0040 (1B) uint8_t u8_0x0040 | val=1"></div><div class="byte-seg pad" style="width:4.38%;background:#334155" title="0x0041 (7B) uint8_t pad_0x0041"></div><div class="byte-seg" style="width:2.50%;background:#f43f5e" title="0x0048 (4B) std::atomic&lt;uint32_t&gt; atomic_0x0048 | val=42"></div><div class="byte-seg pad" style="width:2.50%;background:#334155" title="0x004C (4B) uint8_t pad_0x004C"></div><div class="byte-seg" style="width:20.00%;background:#34d399" title="0x0050 (32B) MsvcStdString str_0x50 | val=&quot;Valeria&quot;">str_0x50</div><div class="byte-seg" style="width:15.00%;background:#34d399" title="0x0070 (24B) StdVector&lt;uint32_t&gt; vec_0x70 | val=[4 items @ 0x200000400]">vec_0x70</div><div class="byte-seg pad" style="width:15.00%;background:#334155" title="0x0088 (24B) uint8_t pad_0x0088"></div></div><div class="table-scroll"><table><thead><tr><th>Offset</th><th>Size</th><th>Type</th><th>Field</th><th>Sample</th><th>Live R/W</th><th>Semantics</th><th>Conf</th></tr></thead><tbody><tr class="field-row" data-search="vtable void** 0x0000 0x1400031f8"><td class="mono">0x0000</td><td class="mono muted">8B</td><td><span class="type-pill" style="border-color:#a855f7;color:#a855f7">void**</span></td><td class="mono strong">vtable</td><td class="mono">0x1400031f8</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><div class="conf-wrap"><span>98%</span><div class="conf-bar"><div style="width:98%"></div></div></div></td></tr><tr class="field-row pad-row" data-search="pad_0x0008 uint8_t 0x0008 —"><td class="mono">0x0008</td><td class="mono muted">16B</td><td><span class="type-pill" style="border-color:#334155;color:#334155">uint8_t</span></td><td class="mono strong">pad_0x0008</td><td class="mono">—</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><span class="muted">pad</span></td></tr><tr class="field-row" data-search="flt_0x0018 float 0x0018 87.5f"><td class="mono">0x0018</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#38bdf8;color:#38bdf8">float</span></td><td class="mono strong">flt_0x0018</td><td class="mono">87.5f</td><td><div class="heat-wrap"><span>R:45 W:15</span><div class="heat-bar"><div style="width:100%"></div></div></div></td><td><code>movss</code>, <code>subss</code></td><td><div class="conf-wrap"><span>99%</span><div class="conf-bar"><div style="width:99%"></div></div></div></td></tr><tr class="field-row" data-search="flt_0x001c float 0x001c 100f"><td class="mono">0x001C</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#38bdf8;color:#38bdf8">float</span></td><td class="mono strong">flt_0x001C</td><td class="mono">100f</td><td><div class="heat-wrap"><span>R:30 W:0</span><div class="heat-bar"><div style="width:50%"></div></div></div></td><td><code>comiss</code>, <code>movss</code></td><td><div class="conf-wrap"><span>99%</span><div class="conf-bar"><div style="width:99%"></div></div></div></td></tr><tr class="field-row" data-search="u32_0x0020 uint32_t 0x0020 1"><td class="mono">0x0020</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#60a5fa;color:#60a5fa">uint32_t</span></td><td class="mono strong">u32_0x0020</td><td class="mono">1</td><td><div class="heat-wrap"><span>R:25 W:0</span><div class="heat-bar"><div style="width:41%"></div></div></div></td><td><code>cmp</code></td><td><div class="conf-wrap"><span>93%</span><div class="conf-bar"><div style="width:93%"></div></div></div></td></tr><tr class="field-row" data-search="flags_0x0024 uint32_t 0x0024 0x5"><td class="mono">0x0024</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#ec4899;color:#ec4899">uint32_t</span></td><td class="mono strong">flags_0x0024</td><td class="mono">0x5</td><td><div class="heat-wrap"><span>R:20 W:0</span><div class="heat-bar"><div style="width:33%"></div></div></div></td><td><code>test</code> <span class="chip mask">0x4</span></td><td><div class="conf-wrap"><span>96%</span><div class="conf-bar"><div style="width:96%"></div></div></div></td></tr><tr class="field-row" data-search="p_game_inventory_0x28 game_inventory* 0x0028 0x200000200"><td class="mono">0x0028</td><td class="mono muted">8B</td><td><a class="ptr-link" href="#struct-Game_Inventory" onclick="jumpStruct('struct-Game_Inventory')"><span class="type-pill" style="border-color:#f59e0b;color:#f59e0b">Game_Inventory*</span> &rarr;</a></td><td class="mono strong">p_game_inventory_0x28</td><td class="mono">0x200000200</td><td><div class="heat-wrap"><span>R:42 W:0</span><div class="heat-bar"><div style="width:70%"></div></div></div></td><td><code>mov</code></td><td><div class="conf-wrap"><span>97%</span><div class="conf-bar"><div style="width:97%"></div></div></div></td></tr><tr class="field-row" data-search="flt_0x0030 float 0x0030 12.5f"><td class="mono">0x0030</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#38bdf8;color:#38bdf8">float</span></td><td class="mono strong">flt_0x0030</td><td class="mono">12.5f</td><td><span class="muted">—</span></td><td><code>movss</code></td><td><div class="conf-wrap"><span>88%</span><div class="conf-bar"><div style="width:88%"></div></div></div></td></tr><tr class="field-row" data-search="flt_0x0034 float 0x0034 64f"><td class="mono">0x0034</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#38bdf8;color:#38bdf8">float</span></td><td class="mono strong">flt_0x0034</td><td class="mono">64f</td><td><span class="muted">—</span></td><td><code>movss</code></td><td><div class="conf-wrap"><span>88%</span><div class="conf-bar"><div style="width:88%"></div></div></div></td></tr><tr class="field-row" data-search="flt_0x0038 float 0x0038 -8.25f"><td class="mono">0x0038</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#38bdf8;color:#38bdf8">float</span></td><td class="mono strong">flt_0x0038</td><td class="mono">-8.25f</td><td><span class="muted">—</span></td><td><code>movss</code></td><td><div class="conf-wrap"><span>88%</span><div class="conf-bar"><div style="width:88%"></div></div></div></td></tr><tr class="field-row pad-row" data-search="pad_0x003c uint8_t 0x003c —"><td class="mono">0x003C</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#334155;color:#334155">uint8_t</span></td><td class="mono strong">pad_0x003C</td><td class="mono">—</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><span class="muted">pad</span></td></tr><tr class="field-row" data-search="u8_0x0040 uint8_t 0x0040 1"><td class="mono">0x0040</td><td class="mono muted">1B</td><td><span class="type-pill" style="border-color:#60a5fa;color:#60a5fa">uint8_t</span></td><td class="mono strong">u8_0x0040</td><td class="mono">1</td><td><span class="muted">—</span></td><td><code>movzx</code></td><td><div class="conf-wrap"><span>49%</span><div class="conf-bar"><div style="width:49%"></div></div></div></td></tr><tr class="field-row pad-row" data-search="pad_0x0041 uint8_t 0x0041 —"><td class="mono">0x0041</td><td class="mono muted">7B</td><td><span class="type-pill" style="border-color:#334155;color:#334155">uint8_t</span></td><td class="mono strong">pad_0x0041</td><td class="mono">—</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><span class="muted">pad</span></td></tr><tr class="field-row" data-search="atomic_0x0048 std::atomic&lt;uint32_t&gt; 0x0048 42"><td class="mono">0x0048</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#f43f5e;color:#f43f5e">std::atomic&lt;uint32_t&gt;</span></td><td class="mono strong">atomic_0x0048</td><td class="mono">42</td><td><div class="heat-wrap"><span>R:15 W:15</span><div class="heat-bar"><div style="width:50%"></div></div></div></td><td><code>lock xadd</code></td><td><div class="conf-wrap"><span>95%</span><div class="conf-bar"><div style="width:95%"></div></div></div></td></tr><tr class="field-row pad-row" data-search="pad_0x004c uint8_t 0x004c —"><td class="mono">0x004C</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#334155;color:#334155">uint8_t</span></td><td class="mono strong">pad_0x004C</td><td class="mono">—</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><span class="muted">pad</span></td></tr><tr class="field-row" data-search="str_0x50 msvcstdstring 0x0050 &amp;quot;valeria&amp;quot;"><td class="mono">0x0050</td><td class="mono muted">32B</td><td><span class="type-pill" style="border-color:#34d399;color:#34d399">MsvcStdString</span></td><td class="mono strong">str_0x50</td><td class="mono">&quot;Valeria&quot;</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><div class="conf-wrap"><span>69%</span><div class="conf-bar"><div style="width:69%"></div></div></div></td></tr><tr class="field-row" data-search="vec_0x70 stdvector&lt;uint32_t&gt; 0x0070 [4 items @ 0x200000400]"><td class="mono">0x0070</td><td class="mono muted">24B</td><td><span class="type-pill" style="border-color:#34d399;color:#34d399">StdVector&lt;uint32_t&gt;</span></td><td class="mono strong">vec_0x70</td><td class="mono">[4 items @ 0x200000400]</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><div class="conf-wrap"><span>68%</span><div class="conf-bar"><div style="width:68%"></div></div></div></td></tr><tr class="field-row pad-row" data-search="pad_0x0088 uint8_t 0x0088 —"><td class="mono">0x0088</td><td class="mono muted">24B</td><td><span class="type-pill" style="border-color:#334155;color:#334155">uint8_t</span></td><td class="mono strong">pad_0x0088</td><td class="mono">—</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><span class="muted">pad</span></td></tr></tbody></table></div><div class="vt-box"><h4>VTable @ <code>0x1400031F8</code> <span class="muted">(DemoGame.exe+0x31F8, 6 slots)</span></h4><details class="vt-method"><summary><span class="mono muted">+0x00</span> <code class="vt-sig">void Destructor()</code>  <span class="chip">0x0</span></summary><pre class="disasm">0x140001010: mov rax, qword ptr [rcx]
+0x140001013: mov qword ptr [rcx], rax
+0x140001016: ret
+0x140001017: add byte ptr [rax], al
+0x140001019: add byte ptr [rax], al
+0x14000101B: add byte ptr [rax], al
+0x14000101D: add byte ptr [rax], al
+0x14000101F: add bl, dh</pre></details><details class="vt-method"><summary><span class="mono muted">+0x08</span> <code class="vt-sig">float Get_float_0x18()</code>  <span class="chip">0x18</span></summary><pre class="disasm">0x140001020: movss xmm0, dword ptr [rcx + 0x18]
+0x140001025: ret
+0x140001026: add byte ptr [rax], al
+0x140001028: add byte ptr [rax], al
+0x14000102A: add byte ptr [rax], al
+0x14000102C: add byte ptr [rax], al
+0x14000102E: add byte ptr [rax], al
+0x140001030: movss xmm0, dword ptr [rcx + 0x1c]</pre></details><details class="vt-method"><summary><span class="mono muted">+0x10</span> <code class="vt-sig">float Get_float_0x1C()</code>  <span class="chip">0x1c</span></summary><pre class="disasm">0x140001030: movss xmm0, dword ptr [rcx + 0x1c]
+0x140001035: ret
+0x140001036: add byte ptr [rax], al
+0x140001038: add byte ptr [rax], al
+0x14000103A: add byte ptr [rax], al
+0x14000103C: add byte ptr [rax], al
+0x14000103E: add byte ptr [rax], al
+0x140001040: movss xmm0, dword ptr [rcx + 0x18]</pre></details><details class="vt-method"><summary><span class="mono muted">+0x18</span> <code class="vt-sig">float vfunc_3(float)</code>  <span class="chip">0x18</span> <span class="chip">0x1c</span></summary><pre class="disasm">0x140001040: movss xmm0, dword ptr [rcx + 0x18]
+0x140001045: subss xmm0, xmm1
+0x140001049: movss dword ptr [rcx + 0x18], xmm0
+0x14000104E: comiss xmm0, dword ptr [rcx + 0x1c]
+0x140001052: ret
+0x140001053: add byte ptr [rax], al
+0x140001055: add byte ptr [rax], al
+0x140001057: add byte ptr [rax], al</pre></details><details class="vt-method"><summary><span class="mono muted">+0x20</span> <code class="vt-sig">int32_t vfunc_4()</code>  <span class="chip">0x20</span> <span class="chip">0x24</span> <span class="chip">0x40</span></summary><pre class="disasm">0x140001060: cmp dword ptr [rcx + 0x20], 1
+0x140001064: test dword ptr [rcx + 0x24], 4
+0x14000106B: movzx eax, byte ptr [rcx + 0x40]
+0x14000106F: ret
+0x140001070: movss xmm0, dword ptr [rcx + 0x30]
+0x140001075: addss xmm0, xmm1
+0x140001079: movss dword ptr [rcx + 0x30], xmm0
+0x14000107E: movss xmm0, dword ptr [rcx + 0x34]</pre></details><details class="vt-method"><summary><span class="mono muted">+0x28</span> <code class="vt-sig">uint64_t vfunc_5(float)</code>  <span class="chip">0x30</span> <span class="chip">0x34</span> <span class="chip">0x38</span></summary><pre class="disasm">0x140001070: movss xmm0, dword ptr [rcx + 0x30]
+0x140001075: addss xmm0, xmm1
+0x140001079: movss dword ptr [rcx + 0x30], xmm0
+0x14000107E: movss xmm0, dword ptr [rcx + 0x34]
+0x140001083: addss xmm0, xmm1
+0x140001087: movss dword ptr [rcx + 0x34], xmm0
+0x14000108C: movss xmm0, dword ptr [rcx + 0x38]
+0x140001091: subss xmm0, xmm1</pre></details></div></section><section class="card" id="struct-Game_Inventory"><div class="card-head"><div><h2>Game_Inventory</h2><span class="mono muted">@ 0x200000200 &middot; 0x80 (128 bytes)</span></div><div class="rtti-badge">RTTI (msvc_x64): <code>Game::Inventory : Game::Component</code></div></div><div class="byte-strip"><div class="byte-seg" style="width:6.25%;background:#a855f7" title="0x0000 (8B) void** vtable | val=0x140003240">vtable</div><div class="byte-seg pad" style="width:6.25%;background:#334155" title="0x0008 (8B) uint8_t pad_0x0008"></div><div class="byte-seg" style="width:3.12%;background:#60a5fa" title="0x0010 (4B) uint32_t u32_0x0010 | val=32"></div><div class="byte-seg" style="width:3.12%;background:#38bdf8" title="0x0014 (4B) float flt_0x0014 | val=14.75f"></div><div class="byte-seg" style="width:6.25%;background:#10b981" title="0x0018 (8B) const char* sz_0x18 | val=&quot;Backpack_Epic&quot;">sz_0x18</div><div class="byte-seg pad" style="width:75.00%;background:#334155" title="0x0020 (96B) uint8_t pad_0x0020"></div></div><div class="table-scroll"><table><thead><tr><th>Offset</th><th>Size</th><th>Type</th><th>Field</th><th>Sample</th><th>Live R/W</th><th>Semantics</th><th>Conf</th></tr></thead><tbody><tr class="field-row" data-search="vtable void** 0x0000 0x140003240"><td class="mono">0x0000</td><td class="mono muted">8B</td><td><span class="type-pill" style="border-color:#a855f7;color:#a855f7">void**</span></td><td class="mono strong">vtable</td><td class="mono">0x140003240</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><div class="conf-wrap"><span>98%</span><div class="conf-bar"><div style="width:98%"></div></div></div></td></tr><tr class="field-row pad-row" data-search="pad_0x0008 uint8_t 0x0008 —"><td class="mono">0x0008</td><td class="mono muted">8B</td><td><span class="type-pill" style="border-color:#334155;color:#334155">uint8_t</span></td><td class="mono strong">pad_0x0008</td><td class="mono">—</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><span class="muted">pad</span></td></tr><tr class="field-row" data-search="u32_0x0010 uint32_t 0x0010 32"><td class="mono">0x0010</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#60a5fa;color:#60a5fa">uint32_t</span></td><td class="mono strong">u32_0x0010</td><td class="mono">32</td><td><span class="muted">—</span></td><td><code>mov</code></td><td><div class="conf-wrap"><span>56%</span><div class="conf-bar"><div style="width:56%"></div></div></div></td></tr><tr class="field-row" data-search="flt_0x0014 float 0x0014 14.75f"><td class="mono">0x0014</td><td class="mono muted">4B</td><td><span class="type-pill" style="border-color:#38bdf8;color:#38bdf8">float</span></td><td class="mono strong">flt_0x0014</td><td class="mono">14.75f</td><td><span class="muted">—</span></td><td><code>movss</code></td><td><div class="conf-wrap"><span>68%</span><div class="conf-bar"><div style="width:68%"></div></div></div></td></tr><tr class="field-row" data-search="sz_0x18 const char* 0x0018 &amp;quot;backpack_epic&amp;quot;"><td class="mono">0x0018</td><td class="mono muted">8B</td><td><span class="type-pill" style="border-color:#10b981;color:#10b981">const char*</span></td><td class="mono strong">sz_0x18</td><td class="mono">&quot;Backpack_Epic&quot;</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><div class="conf-wrap"><span>55%</span><div class="conf-bar"><div style="width:55%"></div></div></div></td></tr><tr class="field-row pad-row" data-search="pad_0x0020 uint8_t 0x0020 —"><td class="mono">0x0020</td><td class="mono muted">96B</td><td><span class="type-pill" style="border-color:#334155;color:#334155">uint8_t</span></td><td class="mono strong">pad_0x0020</td><td class="mono">—</td><td><span class="muted">—</span></td><td><span class=muted>—</span></td><td><span class="muted">pad</span></td></tr></tbody></table></div><div class="vt-box"><h4>VTable @ <code>0x140003240</code> <span class="muted">(DemoGame.exe+0x3240, 2 slots)</span></h4><details class="vt-method"><summary><span class="mono muted">+0x00</span> <code class="vt-sig">int32_t Get_uint32_0x10()</code>  <span class="chip">0x10</span></summary><pre class="disasm">0x1400010B0: mov eax, dword ptr [rcx + 0x10]
+0x1400010B3: ret
+0x1400010B4: add byte ptr [rax], al
+0x1400010B6: add byte ptr [rax], al
+0x1400010B8: add byte ptr [rax], al
+0x1400010BA: add byte ptr [rax], al
+0x1400010BC: add byte ptr [rax], al
+0x1400010BE: add byte ptr [rax], al</pre></details><details class="vt-method"><summary><span class="mono muted">+0x08</span> <code class="vt-sig">float Get_float_0x14()</code>  <span class="chip">0x14</span></summary><pre class="disasm">0x1400010C0: movss xmm0, dword ptr [rcx + 0x14]
+0x1400010C5: ret
+0x1400010C6: add byte ptr [rax], al
+0x1400010C8: add byte ptr [rax], al
+0x1400010CA: add byte ptr [rax], al
+0x1400010CC: add byte ptr [rax], al
+0x1400010CE: add byte ptr [rax], al
+0x1400010D0: add byte ptr [rax], al</pre></details></div></section>
+
+  <section class="export-card">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="showTab('cpp', this)">C++20 Header</button><button class="tab-btn" onclick="showTab('rust', this)">Rust FFI</button><button class="tab-btn" onclick="showTab('ghidra', this)">Ghidra Python</button><button class="tab-btn" onclick="showTab('ida', this)">IDAPython</button><button class="tab-btn" onclick="showTab('binja', this)">Binary Ninja</button><button class="tab-btn" onclick="showTab('reclass', this)">ReClass XML</button><button class="tab-btn" onclick="showTab('json', this)">JSON IR</button>
+      <button class="copy-btn" onclick="copyActive()">Copy Code</button>
+    </div>
+    <pre id="code-cpp" class="code-pane active">// ============================================================================
+// Auto-reconstructed by StructLens — Live Semantic Struct &amp; VTable Reconstructor
+// Root: Game_Player @ 0x200000000 (192 live accesses over 5.00s, 2 struct(s))
+// RTTI (msvc_x64): Game::Player : Game::CombatActor, Game::Entity
+// ============================================================================
+#pragma once
+
+#include &lt;cstddef&gt;
+#include &lt;cstdint&gt;
+#include &lt;atomic&gt;
+
+struct MsvcStdString { union { char buf[16]; char* ptr; }; uint64_t size; uint64_t capacity; };
+template &lt;typename T&gt; struct StdVector { T* begin; T* end; T* capacity; size_t count() const { return begin &amp;&amp; end &gt;= begin ? static_cast&lt;size_t&gt;(end - begin) : 0; } };
+
+struct Game_Inventory;
+struct Game_Player;
+
+#pragma pack(push, 1)
+
+// VTable @ 0x140003240 (DemoGame.exe+0x3240, 2 slot(s))
+struct Game_Inventory_VTable {
+    int32_t (*Get_uint32_0x10)(Game_Inventory* this_ptr); // 0x00 -&gt; DemoGame.exe+0x10B0 | getter(+0x10) | touches [0x10]
+    float (*Get_float_0x14)(Game_Inventory* this_ptr); // 0x08 -&gt; DemoGame.exe+0x10C0 | getter(+0x14) | touches [0x14]
+};
+
+// Game_Inventory @ 0x200000200 (size: 0x80 / 128 bytes)
+// RTTI Hierarchy: Game::Inventory -&gt; [Game::Component @ +0x0]
+struct Game_Inventory {
+    Game_Inventory_VTable* vtable;  // 0x0000 | -&gt; DemoGame.exe+0x3240 (2 methods) | val=0x140003240 | conf=98%
+    uint8_t pad_0x0008[0x8];        // 0x0008 (unobserved, 8 bytes)
+    uint32_t u32_0x0010;            // 0x0010 | via mov | val=32 | conf=56%
+    float flt_0x0014;               // 0x0014 | via movss | val=14.75f | conf=68%
+    const char* sz_0x18;            // 0x0018 | val=&quot;Backpack_Epic&quot; | conf=55%
+    uint8_t pad_0x0020[0x60];       // 0x0020 (unobserved, 96 bytes)
+};
+static_assert(sizeof(Game_Inventory) == 0x80, &quot;Size mismatch for Game_Inventory&quot;);
+static_assert(offsetof(Game_Inventory, vtable) == 0x0000, &quot;Offset mismatch at Game_Inventory::vtable&quot;);
+static_assert(offsetof(Game_Inventory, u32_0x0010) == 0x0010, &quot;Offset mismatch at Game_Inventory::u32_0x0010&quot;);
+static_assert(offsetof(Game_Inventory, flt_0x0014) == 0x0014, &quot;Offset mismatch at Game_Inventory::flt_0x0014&quot;);
+static_assert(offsetof(Game_Inventory, sz_0x18) == 0x0018, &quot;Offset mismatch at Game_Inventory::sz_0x18&quot;);
+
+// VTable @ 0x1400031F8 (DemoGame.exe+0x31F8, 6 slot(s))
+struct Game_Player_VTable {
+    void (*Destructor)(Game_Player* this_ptr); // 0x00 -&gt; DemoGame.exe+0x1010 | dtor | touches [0x0]
+    float (*Get_float_0x18)(Game_Player* this_ptr); // 0x08 -&gt; DemoGame.exe+0x1020 | getter(+0x18) | touches [0x18]
+    float (*Get_float_0x1C)(Game_Player* this_ptr); // 0x10 -&gt; DemoGame.exe+0x1030 | getter(+0x1C) | touches [0x1c]
+    float (*vfunc_3)(Game_Player* this_ptr, float arg1); // 0x18 -&gt; DemoGame.exe+0x1040 | touches [0x18, 0x1c]
+    int32_t (*vfunc_4)(Game_Player* this_ptr); // 0x20 -&gt; DemoGame.exe+0x1060 | touches [0x20, 0x24, 0x40]
+    uint64_t (*vfunc_5)(Game_Player* this_ptr, float arg1); // 0x28 -&gt; DemoGame.exe+0x1070 | touches [0x30, 0x34]
+};
+
+enum class Game_Player_Flags_0x0024 : uint32_t {
+    Bit2 = 0x4,
+};
+
+// Game_Player @ 0x200000000 (size: 0xA0 / 160 bytes)
+// RTTI Hierarchy: Game::Player -&gt; [Game::CombatActor @ +0x0, Game::Entity @ +0x0]
+struct Game_Player {
+    Game_Player_VTable* vtable;             // 0x0000 | -&gt; DemoGame.exe+0x31F8 (6 methods) | val=0x1400031f8 | conf=98%
+    uint8_t pad_0x0008[0x10];               // 0x0008 (unobserved, 16 bytes)
+    float flt_0x0018;                       // 0x0018 | R:45/W:15 via movss, subss | val=87.5f | conf=99%
+    float flt_0x001C;                       // 0x001C | R:30 via comiss, movss | val=100f | conf=99%
+    uint32_t u32_0x0020;                    // 0x0020 | R:25 via cmp | val=1 | conf=93%
+    uint32_t flags_0x0024;                  // 0x0024 | R:20 via test | masks=[0x4] | val=0x5 | conf=96%
+    Game_Inventory* p_game_inventory_0x28;  // 0x0028 | R:42 via mov | -&gt; sub-struct Game_Inventory | val=0x200000200 | conf=97%
+    float flt_0x0030;                       // 0x0030 | via movss | val=12.5f | conf=88%
+    float flt_0x0034;                       // 0x0034 | via movss | val=64f | conf=88%
+    float flt_0x0038;                       // 0x0038 | via movss | val=-8.25f | conf=88%
+    uint8_t pad_0x003C[0x4];                // 0x003C (unobserved, 4 bytes)
+    uint8_t u8_0x0040;                      // 0x0040 | via movzx | val=1 | conf=49%
+    uint8_t pad_0x0041[0x7];                // 0x0041 (unobserved, 7 bytes)
+    std::atomic&lt;uint32_t&gt; atomic_0x0048;    // 0x0048 | R:15/W:15 via lock xadd | val=42 | conf=95%
+    uint8_t pad_0x004C[0x4];                // 0x004C (unobserved, 4 bytes)
+    MsvcStdString str_0x50;                 // 0x0050 | val=&quot;Valeria&quot; | conf=69%
+    StdVector&lt;uint32_t&gt; vec_0x70;           // 0x0070 | val=[4 items @ 0x200000400] | conf=68%
+    uint8_t pad_0x0088[0x18];               // 0x0088 (unobserved, 24 bytes)
+};
+static_assert(sizeof(Game_Player) == 0xA0, &quot;Size mismatch for Game_Player&quot;);
+static_assert(offsetof(Game_Player, vtable) == 0x0000, &quot;Offset mismatch at Game_Player::vtable&quot;);
+static_assert(offsetof(Game_Player, flt_0x0018) == 0x0018, &quot;Offset mismatch at Game_Player::flt_0x0018&quot;);
+static_assert(offsetof(Game_Player, flt_0x001C) == 0x001C, &quot;Offset mismatch at Game_Player::flt_0x001C&quot;);
+static_assert(offsetof(Game_Player, u32_0x0020) == 0x0020, &quot;Offset mismatch at Game_Player::u32_0x0020&quot;);
+static_assert(offsetof(Game_Player, flags_0x0024) == 0x0024, &quot;Offset mismatch at Game_Player::flags_0x0024&quot;);
+static_assert(offsetof(Game_Player, p_game_inventory_0x28) == 0x0028, &quot;Offset mismatch at Game_Player::p_game_inventory_0x28&quot;);
+static_assert(offsetof(Game_Player, flt_0x0030) == 0x0030, &quot;Offset mismatch at Game_Player::flt_0x0030&quot;);
+static_assert(offsetof(Game_Player, flt_0x0034) == 0x0034, &quot;Offset mismatch at Game_Player::flt_0x0034&quot;);
+static_assert(offsetof(Game_Player, flt_0x0038) == 0x0038, &quot;Offset mismatch at Game_Player::flt_0x0038&quot;);
+static_assert(offsetof(Game_Player, u8_0x0040) == 0x0040, &quot;Offset mismatch at Game_Player::u8_0x0040&quot;);
+static_assert(offsetof(Game_Player, atomic_0x0048) == 0x0048, &quot;Offset mismatch at Game_Player::atomic_0x0048&quot;);
+static_assert(offsetof(Game_Player, str_0x50) == 0x0050, &quot;Offset mismatch at Game_Player::str_0x50&quot;);
+static_assert(offsetof(Game_Player, vec_0x70) == 0x0070, &quot;Offset mismatch at Game_Player::vec_0x70&quot;);
+
+#pragma pack(pop)
+</pre><pre id="code-rust" class="code-pane">// ============================================================================
+// Auto-reconstructed by StructLens — Rust FFI Layout Bindings
+// Root: Game_Player @ 0x200000000 (2 struct(s))
+// ============================================================================
+#![allow(non_camel_case_types, non_snake_case, dead_code)]
+
+#[repr(C)] #[derive(Copy, Clone)] pub struct MsvcStdString { pub buf_or_ptr: [u8; 16], pub size: u64, pub capacity: u64 }
+#[repr(C)] #[derive(Copy, Clone)] pub struct StdVector&lt;T&gt; { pub begin: *mut T, pub end: *mut T, pub capacity: *mut T }
+
+// VTable @ 0x140003240 (DemoGame.exe+0x3240, 2 slot(s))
+#[repr(C)]
+pub struct Game_Inventory_VTable {
+    pub Get_uint32_0x10: unsafe extern &quot;C&quot; fn(this_ptr: *mut Game_Inventory) -&gt; i32, // 0x00
+    pub Get_float_0x14: unsafe extern &quot;C&quot; fn(this_ptr: *mut Game_Inventory) -&gt; f32, // 0x08
+}
+
+// Game_Inventory @ 0x200000200 (size: 0x80 bytes)
+// RTTI (msvc_x64): Game::Inventory
+#[repr(C, packed)]
+pub struct Game_Inventory {
+    pub vtable: *const Game_Inventory_VTable, // 0x0000 | val=0x140003240 | conf=98%
+    pub pad_0x0008: [u8; 0x8], // 0x0008
+    pub u32_0x0010: u32, // 0x0010 | val=32 | conf=55%
+    pub flt_0x0014: f32, // 0x0014 | val=14.75f | conf=68%
+    pub sz_0x18: *const core::ffi::c_char, // 0x0018 | val=&quot;Backpack_Epic&quot; | conf=54%
+    pub pad_0x0020: [u8; 0x60], // 0x0020
+}
+const _: () = assert!(core::mem::size_of::&lt;Game_Inventory&gt;() == 0x80);
+const _: () = assert!(core::mem::offset_of!(Game_Inventory, vtable) == 0x0000);
+const _: () = assert!(core::mem::offset_of!(Game_Inventory, u32_0x0010) == 0x0010);
+const _: () = assert!(core::mem::offset_of!(Game_Inventory, flt_0x0014) == 0x0014);
+const _: () = assert!(core::mem::offset_of!(Game_Inventory, sz_0x18) == 0x0018);
+
+// VTable @ 0x1400031F8 (DemoGame.exe+0x31F8, 6 slot(s))
+#[repr(C)]
+pub struct Game_Player_VTable {
+    pub Destructor: unsafe extern &quot;C&quot; fn(this_ptr: *mut Game_Player), // 0x00
+    pub Get_float_0x18: unsafe extern &quot;C&quot; fn(this_ptr: *mut Game_Player) -&gt; f32, // 0x08
+    pub Get_float_0x1C: unsafe extern &quot;C&quot; fn(this_ptr: *mut Game_Player) -&gt; f32, // 0x10
+    pub vfunc_3: unsafe extern &quot;C&quot; fn(this_ptr: *mut Game_Player, arg1: f32) -&gt; f32, // 0x18
+    pub vfunc_4: unsafe extern &quot;C&quot; fn(this_ptr: *mut Game_Player) -&gt; i32, // 0x20
+    pub vfunc_5: unsafe extern &quot;C&quot; fn(this_ptr: *mut Game_Player, arg1: f32) -&gt; u64, // 0x28
+}
+
+pub mod Game_Player_Flags_0x0024 {
+    pub const BIT_2: u32 = 0x4;
+}
+
+// Game_Player @ 0x200000000 (size: 0xA0 bytes)
+// RTTI (msvc_x64): Game::Player
+#[repr(C, packed)]
+pub struct Game_Player {
+    pub vtable: *const Game_Player_VTable, // 0x0000 | val=0x1400031f8 | conf=98%
+    pub pad_0x0008: [u8; 0x10], // 0x0008
+    pub flt_0x0018: f32, // 0x0018 | val=87.5f | conf=99%
+    pub flt_0x001C: f32, // 0x001C | val=100f | conf=98%
+    pub u32_0x0020: u32, // 0x0020 | val=1 | conf=92%
+    pub flags_0x0024: u32, // 0x0024 | val=0x5 | conf=95%
+    pub p_game_inventory_0x28: *mut Game_Inventory, // 0x0028 | val=0x200000200 | conf=97%
+    pub flt_0x0030: f32, // 0x0030 | val=12.5f | conf=87%
+    pub flt_0x0034: f32, // 0x0034 | val=64f | conf=87%
+    pub flt_0x0038: f32, // 0x0038 | val=-8.25f | conf=87%
+    pub pad_0x003C: [u8; 0x4], // 0x003C
+    pub u8_0x0040: u8, // 0x0040 | val=1 | conf=48%
+    pub pad_0x0041: [u8; 0x7], // 0x0041
+    pub atomic_0x0048: u32, // 0x0048 | val=42 | conf=95%
+    pub pad_0x004C: [u8; 0x4], // 0x004C
+    pub str_0x50: MsvcStdString, // 0x0050 | val=&quot;Valeria&quot; | conf=68%
+    pub vec_0x70: StdVector&lt;u32&gt;, // 0x0070 | val=[4 items @ 0x200000400] | conf=67%
+    pub pad_0x0088: [u8; 0x18], // 0x0088
+}
+const _: () = assert!(core::mem::size_of::&lt;Game_Player&gt;() == 0xA0);
+const _: () = assert!(core::mem::offset_of!(Game_Player, vtable) == 0x0000);
+const _: () = assert!(core::mem::offset_of!(Game_Player, flt_0x0018) == 0x0018);
+const _: () = assert!(core::mem::offset_of!(Game_Player, flt_0x001C) == 0x001C);
+const _: () = assert!(core::mem::offset_of!(Game_Player, u32_0x0020) == 0x0020);
+const _: () = assert!(core::mem::offset_of!(Game_Player, flags_0x0024) == 0x0024);
+const _: () = assert!(core::mem::offset_of!(Game_Player, p_game_inventory_0x28) == 0x0028);
+const _: () = assert!(core::mem::offset_of!(Game_Player, flt_0x0030) == 0x0030);
+const _: () = assert!(core::mem::offset_of!(Game_Player, flt_0x0034) == 0x0034);
+const _: () = assert!(core::mem::offset_of!(Game_Player, flt_0x0038) == 0x0038);
+const _: () = assert!(core::mem::offset_of!(Game_Player, u8_0x0040) == 0x0040);
+const _: () = assert!(core::mem::offset_of!(Game_Player, atomic_0x0048) == 0x0048);
+const _: () = assert!(core::mem::offset_of!(Game_Player, str_0x50) == 0x0050);
+const _: () = assert!(core::mem::offset_of!(Game_Player, vec_0x70) == 0x0070);
+</pre><pre id="code-ghidra" class="code-pane"># Auto-generated by StructLens — Ghidra Data Type Importer
+# Run inside Ghidra Script Manager or PyGhidra.
+#@category StructLens
+
+from ghidra.program.model.data import (
+    ArrayDataType,
+    BooleanDataType,
+    ByteDataType,
+    CategoryPath,
+    CharDataType,
+    DataTypeConflictHandler,
+    DoubleDataType,
+    FloatDataType,
+    IntegerDataType,
+    LongLongDataType,
+    PointerDataType,
+    ShortDataType,
+    SignedByteDataType,
+    StructureDataType,
+    UnsignedIntegerDataType,
+    UnsignedLongLongDataType,
+    UnsignedShortDataType,
+    WideChar16DataType,
+)
+
+dtm = currentProgram.getDataTypeManager()
+cat = CategoryPath(&#x27;/StructLens&#x27;)
+created = {}
+
+# --- Game_Inventory (size=0x80) ---
+st = StructureDataType(cat, &#x27;Game_Inventory&#x27;, 0x80, dtm)
+st.replaceAtOffset(0x0, PointerDataType.dataType, 8, &#x27;vtable&#x27;, &#x27;conf=98% val=0x140003240&#x27;)
+st.replaceAtOffset(0x10, UnsignedIntegerDataType.dataType, 4, &#x27;u32_0x0010&#x27;, &#x27;conf=55% insns=mov val=32&#x27;)
+st.replaceAtOffset(0x14, FloatDataType.dataType, 4, &#x27;flt_0x0014&#x27;, &#x27;conf=68% insns=movss val=14.75f&#x27;)
+st.replaceAtOffset(0x18, PointerDataType(CharDataType.dataType), 8, &#x27;sz_0x18&#x27;, &#x27;conf=54% val=&quot;Backpack_Epic&quot;&#x27;)
+created[&#x27;Game_Inventory&#x27;] = dtm.addDataType(st, DataTypeConflictHandler.REPLACE_HANDLER)
+print(&#x27;[StructLens] Registered struct Game_Inventory (0x80 bytes)&#x27;)
+
+# --- Game_Player (size=0xA0) ---
+st = StructureDataType(cat, &#x27;Game_Player&#x27;, 0xA0, dtm)
+st.replaceAtOffset(0x0, PointerDataType.dataType, 8, &#x27;vtable&#x27;, &#x27;conf=98% val=0x1400031f8&#x27;)
+st.replaceAtOffset(0x18, FloatDataType.dataType, 4, &#x27;flt_0x0018&#x27;, &#x27;conf=99% insns=movss,subss val=87.5f&#x27;)
+st.replaceAtOffset(0x1C, FloatDataType.dataType, 4, &#x27;flt_0x001C&#x27;, &#x27;conf=98% insns=comiss,movss val=100f&#x27;)
+st.replaceAtOffset(0x20, UnsignedIntegerDataType.dataType, 4, &#x27;u32_0x0020&#x27;, &#x27;conf=92% insns=cmp val=1&#x27;)
+st.replaceAtOffset(0x24, UnsignedIntegerDataType.dataType, 4, &#x27;flags_0x0024&#x27;, &#x27;conf=95% insns=test val=0x5&#x27;)
+st.replaceAtOffset(0x28, PointerDataType(created[&#x27;Game_Inventory&#x27;]) if &#x27;Game_Inventory&#x27; in created else PointerDataType.dataType, 8, &#x27;p_game_inventory_0x28&#x27;, &#x27;conf=97% insns=mov val=0x200000200&#x27;)
+st.replaceAtOffset(0x30, FloatDataType.dataType, 4, &#x27;flt_0x0030&#x27;, &#x27;conf=87% insns=movss val=12.5f&#x27;)
+st.replaceAtOffset(0x34, FloatDataType.dataType, 4, &#x27;flt_0x0034&#x27;, &#x27;conf=87% insns=movss val=64f&#x27;)
+st.replaceAtOffset(0x38, FloatDataType.dataType, 4, &#x27;flt_0x0038&#x27;, &#x27;conf=87% insns=movss val=-8.25f&#x27;)
+st.replaceAtOffset(0x40, ByteDataType.dataType, 1, &#x27;u8_0x0040&#x27;, &#x27;conf=48% insns=movzx val=1&#x27;)
+st.replaceAtOffset(0x48, UnsignedIntegerDataType.dataType, 4, &#x27;atomic_0x0048&#x27;, &#x27;conf=95% insns=lock xadd val=42&#x27;)
+st.replaceAtOffset(0x50, ArrayDataType(ByteDataType.dataType, 32, 1), 32, &#x27;str_0x50&#x27;, &#x27;conf=68% val=&quot;Valeria&quot;&#x27;)
+st.replaceAtOffset(0x70, ArrayDataType(ByteDataType.dataType, 24, 1), 24, &#x27;vec_0x70&#x27;, &#x27;conf=67% val=[4 items @ 0x200000400]&#x27;)
+created[&#x27;Game_Player&#x27;] = dtm.addDataType(st, DataTypeConflictHandler.REPLACE_HANDLER)
+print(&#x27;[StructLens] Registered struct Game_Player (0xA0 bytes)&#x27;)
+
+print(&#x27;[StructLens] Import complete.&#x27;)
+</pre><pre id="code-ida" class="code-pane"># Auto-generated by StructLens — IDAPython Local Types &amp; VTable Importer
+import idc
+import ida_typeinf
+
+C_DECLS = r&#x27;&#x27;&#x27;
+// ============================================================================
+// Auto-reconstructed by StructLens — Live Semantic Struct &amp; VTable Reconstructor
+// Root: Game_Player @ 0x200000000 (192 live accesses over 5.00s, 2 struct(s))
+// RTTI (msvc_x64): Game::Player : Game::CombatActor, Game::Entity
+// ============================================================================
+
+
+struct MsvcStdString { union { char buf[16]; char* ptr; }; uint64_t size; uint64_t capacity; };
+typedef struct StdVectorRaw { void* begin; void* end; void* capacity; } StdVectorRaw;
+
+typedef struct Game_Inventory Game_Inventory;
+typedef struct Game_Player Game_Player;
+
+#pragma pack(push, 1)
+
+// VTable @ 0x140003240 (DemoGame.exe+0x3240, 2 slot(s))
+struct Game_Inventory_VTable {
+    int32_t (*Get_uint32_0x10)(Game_Inventory* this_ptr); // 0x00 -&gt; DemoGame.exe+0x10B0 | getter(+0x10) | touches [0x10]
+    float (*Get_float_0x14)(Game_Inventory* this_ptr); // 0x08 -&gt; DemoGame.exe+0x10C0 | getter(+0x14) | touches [0x14]
+};
+
+// Game_Inventory @ 0x200000200 (size: 0x80 / 128 bytes)
+// RTTI Hierarchy: Game::Inventory -&gt; [Game::Component @ +0x0]
+struct Game_Inventory {
+    Game_Inventory_VTable* vtable;  // 0x0000 | -&gt; DemoGame.exe+0x3240 (2 methods) | val=0x140003240 | conf=98%
+    uint8_t pad_0x0008[0x8];        // 0x0008 (unobserved, 8 bytes)
+    uint32_t u32_0x0010;            // 0x0010 | via mov | val=32 | conf=56%
+    float flt_0x0014;               // 0x0014 | via movss | val=14.75f | conf=68%
+    const char* sz_0x18;            // 0x0018 | val=&quot;Backpack_Epic&quot; | conf=55%
+    uint8_t pad_0x0020[0x60];       // 0x0020 (unobserved, 96 bytes)
+};
+
+// VTable @ 0x1400031F8 (DemoGame.exe+0x31F8, 6 slot(s))
+struct Game_Player_VTable {
+    void (*Destructor)(Game_Player* this_ptr); // 0x00 -&gt; DemoGame.exe+0x1010 | dtor | touches [0x0]
+    float (*Get_float_0x18)(Game_Player* this_ptr); // 0x08 -&gt; DemoGame.exe+0x1020 | getter(+0x18) | touches [0x18]
+    float (*Get_float_0x1C)(Game_Player* this_ptr); // 0x10 -&gt; DemoGame.exe+0x1030 | getter(+0x1C) | touches [0x1c]
+    float (*vfunc_3)(Game_Player* this_ptr, float arg1); // 0x18 -&gt; DemoGame.exe+0x1040 | touches [0x18, 0x1c]
+    int32_t (*vfunc_4)(Game_Player* this_ptr); // 0x20 -&gt; DemoGame.exe+0x1060 | touches [0x20, 0x24, 0x40]
+    uint64_t (*vfunc_5)(Game_Player* this_ptr, float arg1); // 0x28 -&gt; DemoGame.exe+0x1070 | touches [0x30, 0x34]
+};
+
+// Game_Player @ 0x200000000 (size: 0xA0 / 160 bytes)
+// RTTI Hierarchy: Game::Player -&gt; [Game::CombatActor @ +0x0, Game::Entity @ +0x0]
+struct Game_Player {
+    Game_Player_VTable* vtable;             // 0x0000 | -&gt; DemoGame.exe+0x31F8 (6 methods) | val=0x1400031f8 | conf=98%
+    uint8_t pad_0x0008[0x10];               // 0x0008 (unobserved, 16 bytes)
+    float flt_0x0018;                       // 0x0018 | R:45/W:15 via movss, subss | val=87.5f | conf=99%
+    float flt_0x001C;                       // 0x001C | R:30 via comiss, movss | val=100f | conf=99%
+    uint32_t u32_0x0020;                    // 0x0020 | R:25 via cmp | val=1 | conf=93%
+    uint32_t flags_0x0024;                  // 0x0024 | R:20 via test | masks=[0x4] | val=0x5 | conf=96%
+    Game_Inventory* p_game_inventory_0x28;  // 0x0028 | R:42 via mov | -&gt; sub-struct Game_Inventory | val=0x200000200 | conf=97%
+    float flt_0x0030;                       // 0x0030 | via movss | val=12.5f | conf=88%
+    float flt_0x0034;                       // 0x0034 | via movss | val=64f | conf=88%
+    float flt_0x0038;                       // 0x0038 | via movss | val=-8.25f | conf=88%
+    uint8_t pad_0x003C[0x4];                // 0x003C (unobserved, 4 bytes)
+    uint8_t u8_0x0040;                      // 0x0040 | via movzx | val=1 | conf=49%
+    uint8_t pad_0x0041[0x7];                // 0x0041 (unobserved, 7 bytes)
+    volatile uint32_t atomic_0x0048;        // 0x0048 | R:15/W:15 via lock xadd | val=42 | conf=95%
+    uint8_t pad_0x004C[0x4];                // 0x004C (unobserved, 4 bytes)
+    MsvcStdString str_0x50;                 // 0x0050 | val=&quot;Valeria&quot; | conf=69%
+    StdVectorRaw vec_0x70;                  // 0x0070 | val=[4 items @ 0x200000400] | conf=68%
+    uint8_t pad_0x0088[0x18];               // 0x0088 (unobserved, 24 bytes)
+};
+
+#pragma pack(pop)
+&#x27;&#x27;&#x27;
+
+def apply_structlens():
+    errors = idc.parse_decls(C_DECLS, idc.PT_SILENT)
+    if errors == 0:
+        print(&#x27;[StructLens] Successfully parsed all C types into IDA Local Types.&#x27;)
+    else:
+        print(f&#x27;[StructLens] parse_decls finished with {errors} error(s).&#x27;)
+
+    # Sync into IDA Structures window
+    struct_names = [
+        &#x27;Game_Inventory&#x27;,
+        &#x27;Game_Player&#x27;,
+    ]
+    for name in struct_names:
+        idc.import_type(-1, name)
+        print(f&#x27;[StructLens] Imported {name}&#x27;)
+
+if __name__ == &#x27;__main__&#x27;:
+    apply_structlens()
+</pre><pre id="code-binja" class="code-pane"># Auto-generated by StructLens — Binary Ninja Type Importer
+# Run inside Binary Ninja&#x27;s Python console or snippet plugin with `bv` active.
+
+from binaryninja import StructureBuilder, Type
+
+def apply_structlens(bv):
+    arch = bv.arch
+    defined = {}
+
+    # --- Game_Inventory (size=0x80) ---
+    sb = StructureBuilder.create(packed=True)
+    sb.width = 0x80
+    sb.insert(0x0, Type.pointer(arch, Type.pointer(arch, Type.void())), &#x27;vtable&#x27;)
+    sb.insert(0x10, Type.int(4, False), &#x27;u32_0x0010&#x27;)
+    sb.insert(0x14, Type.float(4), &#x27;flt_0x0014&#x27;)
+    sb.insert(0x18, Type.pointer(arch, Type.char()), &#x27;sz_0x18&#x27;)
+    t_obj = Type.structure_type(sb)
+    bv.define_user_type(&#x27;Game_Inventory&#x27;, t_obj)
+    defined[&#x27;Game_Inventory&#x27;] = t_obj
+    print(&#x27;[StructLens] Defined Game_Inventory (0x80 bytes)&#x27;)
+
+    # --- Game_Player (size=0xA0) ---
+    sb = StructureBuilder.create(packed=True)
+    sb.width = 0xA0
+    sb.insert(0x0, Type.pointer(arch, Type.pointer(arch, Type.void())), &#x27;vtable&#x27;)
+    sb.insert(0x18, Type.float(4), &#x27;flt_0x0018&#x27;)
+    sb.insert(0x1C, Type.float(4), &#x27;flt_0x001C&#x27;)
+    sb.insert(0x20, Type.int(4, False), &#x27;u32_0x0020&#x27;)
+    sb.insert(0x24, Type.int(4, False), &#x27;flags_0x0024&#x27;)
+    sb.insert(0x28, Type.pointer(arch, Type.named_type_from_registered_type(bv, &#x27;Game_Inventory&#x27;)) if &#x27;Game_Inventory&#x27; in defined else Type.pointer(arch, Type.void()), &#x27;p_game_inventory_0x28&#x27;)
+    sb.insert(0x30, Type.float(4), &#x27;flt_0x0030&#x27;)
+    sb.insert(0x34, Type.float(4), &#x27;flt_0x0034&#x27;)
+    sb.insert(0x38, Type.float(4), &#x27;flt_0x0038&#x27;)
+    sb.insert(0x40, Type.int(1, False), &#x27;u8_0x0040&#x27;)
+    sb.insert(0x48, Type.int(4, False), &#x27;atomic_0x0048&#x27;)
+    sb.insert(0x50, Type.array(Type.int(1, False), 32), &#x27;str_0x50&#x27;)
+    sb.insert(0x70, Type.array(Type.int(1, False), 24), &#x27;vec_0x70&#x27;)
+    t_obj = Type.structure_type(sb)
+    bv.define_user_type(&#x27;Game_Player&#x27;, t_obj)
+    defined[&#x27;Game_Player&#x27;] = t_obj
+    print(&#x27;[StructLens] Defined Game_Player (0xA0 bytes)&#x27;)
+
+if &#x27;bv&#x27; in globals():
+    apply_structlens(bv)
+</pre><pre id="code-reclass" class="code-pane">&lt;?xml version=&quot;1.0&quot; encoding=&quot;utf-8&quot;?&gt;
+&lt;reclass version=&quot;65537&quot; type=&quot;x64&quot;&gt;
+  &lt;custom_data /&gt;
+  &lt;type_mapping /&gt;
+  &lt;enums /&gt;
+  &lt;classes&gt;
+    &lt;class uuid=&quot;d47624c3-67c8-55ae-847e-5c9726db6ccc&quot; name=&quot;Game_Inventory&quot; comment=&quot;Reconstructed by StructLens&quot; address=&quot;0x200000200&quot;&gt;
+      &lt;node type=&quot;VirtualMethodTableNode&quot; name=&quot;vtable&quot; comment=&quot;0x0000 conf=98% val=0x140003240&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;UInt32Node&quot; name=&quot;u32_0x0010&quot; comment=&quot;0x0010 conf=55% val=32&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;FloatNode&quot; name=&quot;flt_0x0014&quot; comment=&quot;0x0014 conf=68% val=14.75f&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Utf8TextPtrNode&quot; name=&quot;sz_0x18&quot; comment=&quot;0x0018 conf=54% val=&amp;quot;Backpack_Epic&amp;quot;&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+    &lt;/class&gt;
+    &lt;class uuid=&quot;39435afa-16e0-502c-905b-0712b0943c12&quot; name=&quot;Game_Player&quot; comment=&quot;Reconstructed by StructLens&quot; address=&quot;0x200000000&quot;&gt;
+      &lt;node type=&quot;VirtualMethodTableNode&quot; name=&quot;vtable&quot; comment=&quot;0x0000 conf=98% val=0x1400031f8&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;FloatNode&quot; name=&quot;flt_0x0018&quot; comment=&quot;0x0018 conf=99% val=87.5f&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;FloatNode&quot; name=&quot;flt_0x001C&quot; comment=&quot;0x001C conf=98% val=100f&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;UInt32Node&quot; name=&quot;u32_0x0020&quot; comment=&quot;0x0020 conf=92% val=1&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex32Node&quot; name=&quot;flags_0x0024&quot; comment=&quot;0x0024 conf=95% val=0x5&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;PointerNode&quot; name=&quot;p_game_inventory_0x28&quot; comment=&quot;0x0028 conf=97% val=0x200000200&quot; hidden=&quot;false&quot; reference=&quot;d47624c3-67c8-55ae-847e-5c9726db6ccc&quot; /&gt;
+      &lt;node type=&quot;FloatNode&quot; name=&quot;flt_0x0030&quot; comment=&quot;0x0030 conf=87% val=12.5f&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;FloatNode&quot; name=&quot;flt_0x0034&quot; comment=&quot;0x0034 conf=87% val=64f&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;FloatNode&quot; name=&quot;flt_0x0038&quot; comment=&quot;0x0038 conf=87% val=-8.25f&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex32Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;UInt8Node&quot; name=&quot;u8_0x0040&quot; comment=&quot;0x0040 conf=48% val=1&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex32Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex8Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex8Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex8Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;UInt32Node&quot; name=&quot;atomic_0x0048&quot; comment=&quot;0x0048 conf=95% val=42&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex32Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;str_0x50&quot; comment=&quot;MsvcStdString | 0x0050 conf=68% val=&amp;quot;Valeria&amp;quot;&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;vec_0x70&quot; comment=&quot;StdVector&amp;lt;uint32_t&amp;gt; | 0x0070 conf=67% val=[4 items @ 0x200000400]&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+      &lt;node type=&quot;Hex64Node&quot; name=&quot;&quot; comment=&quot;padding&quot; hidden=&quot;false&quot; /&gt;
+    &lt;/class&gt;
+  &lt;/classes&gt;
+&lt;/reclass&gt;
+</pre><pre id="code-json" class="code-pane">{
+  &quot;root_addr&quot;: &quot;0x200000000&quot;,
+  &quot;structs&quot;: [
+    {
+      &quot;name&quot;: &quot;Game_Inventory&quot;,
+      &quot;base_addr&quot;: &quot;0x200000200&quot;,
+      &quot;total_size&quot;: 128,
+      &quot;arch&quot;: &quot;x86_64&quot;,
+      &quot;rtti&quot;: {
+        &quot;abi&quot;: &quot;msvc_x64&quot;,
+        &quot;mangled_name&quot;: &quot;.?AVInventory@Game@@&quot;,
+        &quot;demangled_name&quot;: &quot;Game::Inventory&quot;,
+        &quot;base_classes&quot;: [
+          {
+            &quot;name&quot;: &quot;Game::Component&quot;,
+            &quot;mangled_name&quot;: &quot;.?AVComponent@Game@@&quot;,
+            &quot;offset_in_object&quot;: 0,
+            &quot;is_virtual&quot;: false,
+            &quot;is_public&quot;: true
+          }
+        ],
+        &quot;vtable_offset&quot;: 0,
+        &quot;locator_addr&quot;: 5368721880
+      },
+      &quot;vtables&quot;: [
+        {
+          &quot;vtable_addr&quot;: &quot;0x140003240&quot;,
+          &quot;module_offset&quot;: &quot;DemoGame.exe+0x3240&quot;,
+          &quot;field_offset_in_object&quot;: 0,
+          &quot;rtti&quot;: {
+            &quot;abi&quot;: &quot;msvc_x64&quot;,
+            &quot;mangled_name&quot;: &quot;.?AVInventory@Game@@&quot;,
+            &quot;demangled_name&quot;: &quot;Game::Inventory&quot;,
+            &quot;base_classes&quot;: [
+              {
+                &quot;name&quot;: &quot;Game::Component&quot;,
+                &quot;mangled_name&quot;: &quot;.?AVComponent@Game@@&quot;,
+                &quot;offset_in_object&quot;: 0,
+                &quot;is_virtual&quot;: false,
+                &quot;is_public&quot;: true
+              }
+            ],
+            &quot;vtable_offset&quot;: 0,
+            &quot;locator_addr&quot;: 5368721880
+          },
+          &quot;methods&quot;: [
+            {
+              &quot;index&quot;: 0,
+              &quot;slot_offset&quot;: &quot;0x0&quot;,
+              &quot;address&quot;: &quot;0x1400010b0&quot;,
+              &quot;module_offset&quot;: &quot;DemoGame.exe+0x10B0&quot;,
+              &quot;name&quot;: &quot;Get_uint32_0x10&quot;,
+              &quot;symbol_name&quot;: null,
+              &quot;inferred_name&quot;: &quot;Get_uint32_0x10&quot;,
+              &quot;return_type&quot;: &quot;int32_t&quot;,
+              &quot;param_types&quot;: [],
+              &quot;is_thunk&quot;: false,
+              &quot;is_purecall&quot;: false,
+              &quot;is_destructor&quot;: false,
+              &quot;live_call_count&quot;: 0,
+              &quot;accessed_offsets&quot;: [
+                {
+                  &quot;offset&quot;: &quot;0x10&quot;,
+                  &quot;offset_int&quot;: 16,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;uint32&quot;,
+                  &quot;insn&quot;: &quot;mov eax, dword ptr [rcx + 0x10]&quot;
+                }
+              ]
+            },
+            {
+              &quot;index&quot;: 1,
+              &quot;slot_offset&quot;: &quot;0x8&quot;,
+              &quot;address&quot;: &quot;0x1400010c0&quot;,
+              &quot;module_offset&quot;: &quot;DemoGame.exe+0x10C0&quot;,
+              &quot;name&quot;: &quot;Get_float_0x14&quot;,
+              &quot;symbol_name&quot;: null,
+              &quot;inferred_name&quot;: &quot;Get_float_0x14&quot;,
+              &quot;return_type&quot;: &quot;float&quot;,
+              &quot;param_types&quot;: [],
+              &quot;is_thunk&quot;: false,
+              &quot;is_purecall&quot;: false,
+              &quot;is_destructor&quot;: false,
+              &quot;live_call_count&quot;: 0,
+              &quot;accessed_offsets&quot;: [
+                {
+                  &quot;offset&quot;: &quot;0x14&quot;,
+                  &quot;offset_int&quot;: 20,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss xmm0, dword ptr [rcx + 0x14]&quot;
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      &quot;fields&quot;: [
+        {
+          &quot;offset&quot;: &quot;0x0&quot;,
+          &quot;offset_int&quot;: 0,
+          &quot;size&quot;: 8,
+          &quot;name&quot;: &quot;vtable&quot;,
+          &quot;type&quot;: &quot;void**&quot;,
+          &quot;kind&quot;: &quot;vtable_ptr&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.984,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;0x140003240&quot;
+          ],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x8&quot;,
+          &quot;offset_int&quot;: 8,
+          &quot;size&quot;: 8,
+          &quot;name&quot;: &quot;pad_0x0008&quot;,
+          &quot;type&quot;: &quot;uint8_t&quot;,
+          &quot;kind&quot;: &quot;padding&quot;,
+          &quot;element_count&quot;: 8,
+          &quot;confidence&quot;: 0.0,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x10&quot;,
+          &quot;offset_int&quot;: 16,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;u32_0x0010&quot;,
+          &quot;type&quot;: &quot;uint32_t&quot;,
+          &quot;kind&quot;: &quot;uint32&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.558,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;32&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;mov&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x14&quot;,
+          &quot;offset_int&quot;: 20,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;flt_0x0014&quot;,
+          &quot;type&quot;: &quot;float&quot;,
+          &quot;kind&quot;: &quot;float&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.681,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;14.75f&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;movss&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x18&quot;,
+          &quot;offset_int&quot;: 24,
+          &quot;size&quot;: 8,
+          &quot;name&quot;: &quot;sz_0x18&quot;,
+          &quot;type&quot;: &quot;const char*&quot;,
+          &quot;kind&quot;: &quot;cstring_ptr&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.547,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;\&quot;Backpack_Epic\&quot;&quot;
+          ],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x20&quot;,
+          &quot;offset_int&quot;: 32,
+          &quot;size&quot;: 96,
+          &quot;name&quot;: &quot;pad_0x0020&quot;,
+          &quot;type&quot;: &quot;uint8_t&quot;,
+          &quot;kind&quot;: &quot;padding&quot;,
+          &quot;element_count&quot;: 96,
+          &quot;confidence&quot;: 0.0,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        }
+      ],
+      &quot;total_accesses&quot;: 0,
+      &quot;trace_duration_s&quot;: 0.0,
+      &quot;sub_structs&quot;: {},
+      &quot;metadata&quot;: {
+        &quot;backend&quot;: &quot;InMemoryBackend&quot;,
+        &quot;vtable_count&quot;: 1,
+        &quot;vtable_methods_analyzed&quot;: 2,
+        &quot;consensus_instances&quot;: 1
+      }
+    },
+    {
+      &quot;name&quot;: &quot;Game_Player&quot;,
+      &quot;base_addr&quot;: &quot;0x200000000&quot;,
+      &quot;total_size&quot;: 160,
+      &quot;arch&quot;: &quot;x86_64&quot;,
+      &quot;rtti&quot;: {
+        &quot;abi&quot;: &quot;msvc_x64&quot;,
+        &quot;mangled_name&quot;: &quot;.?AVPlayer@Game@@&quot;,
+        &quot;demangled_name&quot;: &quot;Game::Player&quot;,
+        &quot;base_classes&quot;: [
+          {
+            &quot;name&quot;: &quot;Game::CombatActor&quot;,
+            &quot;mangled_name&quot;: &quot;.?AVCombatActor@Game@@&quot;,
+            &quot;offset_in_object&quot;: 0,
+            &quot;is_virtual&quot;: false,
+            &quot;is_public&quot;: true
+          },
+          {
+            &quot;name&quot;: &quot;Game::Entity&quot;,
+            &quot;mangled_name&quot;: &quot;.?AVEntity@Game@@&quot;,
+            &quot;offset_in_object&quot;: 0,
+            &quot;is_virtual&quot;: false,
+            &quot;is_public&quot;: true
+          }
+        ],
+        &quot;vtable_offset&quot;: 0,
+        &quot;locator_addr&quot;: 5368721688
+      },
+      &quot;vtables&quot;: [
+        {
+          &quot;vtable_addr&quot;: &quot;0x1400031f8&quot;,
+          &quot;module_offset&quot;: &quot;DemoGame.exe+0x31F8&quot;,
+          &quot;field_offset_in_object&quot;: 0,
+          &quot;rtti&quot;: {
+            &quot;abi&quot;: &quot;msvc_x64&quot;,
+            &quot;mangled_name&quot;: &quot;.?AVPlayer@Game@@&quot;,
+            &quot;demangled_name&quot;: &quot;Game::Player&quot;,
+            &quot;base_classes&quot;: [
+              {
+                &quot;name&quot;: &quot;Game::CombatActor&quot;,
+                &quot;mangled_name&quot;: &quot;.?AVCombatActor@Game@@&quot;,
+                &quot;offset_in_object&quot;: 0,
+                &quot;is_virtual&quot;: false,
+                &quot;is_public&quot;: true
+              },
+              {
+                &quot;name&quot;: &quot;Game::Entity&quot;,
+                &quot;mangled_name&quot;: &quot;.?AVEntity@Game@@&quot;,
+                &quot;offset_in_object&quot;: 0,
+                &quot;is_virtual&quot;: false,
+                &quot;is_public&quot;: true
+              }
+            ],
+            &quot;vtable_offset&quot;: 0,
+            &quot;locator_addr&quot;: 5368721688
+          },
+          &quot;methods&quot;: [
+            {
+              &quot;index&quot;: 0,
+              &quot;slot_offset&quot;: &quot;0x0&quot;,
+              &quot;address&quot;: &quot;0x140001010&quot;,
+              &quot;module_offset&quot;: &quot;DemoGame.exe+0x1010&quot;,
+              &quot;name&quot;: &quot;Destructor&quot;,
+              &quot;symbol_name&quot;: null,
+              &quot;inferred_name&quot;: &quot;Destructor&quot;,
+              &quot;return_type&quot;: &quot;void&quot;,
+              &quot;param_types&quot;: [],
+              &quot;is_thunk&quot;: false,
+              &quot;is_purecall&quot;: false,
+              &quot;is_destructor&quot;: true,
+              &quot;live_call_count&quot;: 0,
+              &quot;accessed_offsets&quot;: [
+                {
+                  &quot;offset&quot;: &quot;0x0&quot;,
+                  &quot;offset_int&quot;: 0,
+                  &quot;size&quot;: 8,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;uint64&quot;,
+                  &quot;insn&quot;: &quot;mov rax, qword ptr [rcx]&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x0&quot;,
+                  &quot;offset_int&quot;: 0,
+                  &quot;size&quot;: 8,
+                  &quot;kind&quot;: &quot;write&quot;,
+                  &quot;inferred_type&quot;: &quot;uint64&quot;,
+                  &quot;insn&quot;: &quot;mov qword ptr [rcx], rax&quot;
+                }
+              ]
+            },
+            {
+              &quot;index&quot;: 1,
+              &quot;slot_offset&quot;: &quot;0x8&quot;,
+              &quot;address&quot;: &quot;0x140001020&quot;,
+              &quot;module_offset&quot;: &quot;DemoGame.exe+0x1020&quot;,
+              &quot;name&quot;: &quot;Get_float_0x18&quot;,
+              &quot;symbol_name&quot;: null,
+              &quot;inferred_name&quot;: &quot;Get_float_0x18&quot;,
+              &quot;return_type&quot;: &quot;float&quot;,
+              &quot;param_types&quot;: [],
+              &quot;is_thunk&quot;: false,
+              &quot;is_purecall&quot;: false,
+              &quot;is_destructor&quot;: false,
+              &quot;live_call_count&quot;: 0,
+              &quot;accessed_offsets&quot;: [
+                {
+                  &quot;offset&quot;: &quot;0x18&quot;,
+                  &quot;offset_int&quot;: 24,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss xmm0, dword ptr [rcx + 0x18]&quot;
+                }
+              ]
+            },
+            {
+              &quot;index&quot;: 2,
+              &quot;slot_offset&quot;: &quot;0x10&quot;,
+              &quot;address&quot;: &quot;0x140001030&quot;,
+              &quot;module_offset&quot;: &quot;DemoGame.exe+0x1030&quot;,
+              &quot;name&quot;: &quot;Get_float_0x1C&quot;,
+              &quot;symbol_name&quot;: null,
+              &quot;inferred_name&quot;: &quot;Get_float_0x1C&quot;,
+              &quot;return_type&quot;: &quot;float&quot;,
+              &quot;param_types&quot;: [],
+              &quot;is_thunk&quot;: false,
+              &quot;is_purecall&quot;: false,
+              &quot;is_destructor&quot;: false,
+              &quot;live_call_count&quot;: 0,
+              &quot;accessed_offsets&quot;: [
+                {
+                  &quot;offset&quot;: &quot;0x1c&quot;,
+                  &quot;offset_int&quot;: 28,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss xmm0, dword ptr [rcx + 0x1c]&quot;
+                }
+              ]
+            },
+            {
+              &quot;index&quot;: 3,
+              &quot;slot_offset&quot;: &quot;0x18&quot;,
+              &quot;address&quot;: &quot;0x140001040&quot;,
+              &quot;module_offset&quot;: &quot;DemoGame.exe+0x1040&quot;,
+              &quot;name&quot;: &quot;vfunc_3&quot;,
+              &quot;symbol_name&quot;: null,
+              &quot;inferred_name&quot;: &quot;vfunc_3&quot;,
+              &quot;return_type&quot;: &quot;float&quot;,
+              &quot;param_types&quot;: [
+                &quot;float&quot;
+              ],
+              &quot;is_thunk&quot;: false,
+              &quot;is_purecall&quot;: false,
+              &quot;is_destructor&quot;: false,
+              &quot;live_call_count&quot;: 0,
+              &quot;accessed_offsets&quot;: [
+                {
+                  &quot;offset&quot;: &quot;0x18&quot;,
+                  &quot;offset_int&quot;: 24,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss xmm0, dword ptr [rcx + 0x18]&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x18&quot;,
+                  &quot;offset_int&quot;: 24,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;write&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss dword ptr [rcx + 0x18], xmm0&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x1c&quot;,
+                  &quot;offset_int&quot;: 28,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;comiss xmm0, dword ptr [rcx + 0x1c]&quot;
+                }
+              ]
+            },
+            {
+              &quot;index&quot;: 4,
+              &quot;slot_offset&quot;: &quot;0x20&quot;,
+              &quot;address&quot;: &quot;0x140001060&quot;,
+              &quot;module_offset&quot;: &quot;DemoGame.exe+0x1060&quot;,
+              &quot;name&quot;: &quot;vfunc_4&quot;,
+              &quot;symbol_name&quot;: null,
+              &quot;inferred_name&quot;: &quot;vfunc_4&quot;,
+              &quot;return_type&quot;: &quot;int32_t&quot;,
+              &quot;param_types&quot;: [],
+              &quot;is_thunk&quot;: false,
+              &quot;is_purecall&quot;: false,
+              &quot;is_destructor&quot;: false,
+              &quot;live_call_count&quot;: 0,
+              &quot;accessed_offsets&quot;: [
+                {
+                  &quot;offset&quot;: &quot;0x20&quot;,
+                  &quot;offset_int&quot;: 32,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;uint32&quot;,
+                  &quot;insn&quot;: &quot;cmp dword ptr [rcx + 0x20], 1&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x24&quot;,
+                  &quot;offset_int&quot;: 36,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;bitflags&quot;,
+                  &quot;insn&quot;: &quot;test dword ptr [rcx + 0x24], 4&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x40&quot;,
+                  &quot;offset_int&quot;: 64,
+                  &quot;size&quot;: 1,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;uint8&quot;,
+                  &quot;insn&quot;: &quot;movzx eax, byte ptr [rcx + 0x40]&quot;
+                }
+              ]
+            },
+            {
+              &quot;index&quot;: 5,
+              &quot;slot_offset&quot;: &quot;0x28&quot;,
+              &quot;address&quot;: &quot;0x140001070&quot;,
+              &quot;module_offset&quot;: &quot;DemoGame.exe+0x1070&quot;,
+              &quot;name&quot;: &quot;vfunc_5&quot;,
+              &quot;symbol_name&quot;: null,
+              &quot;inferred_name&quot;: &quot;vfunc_5&quot;,
+              &quot;return_type&quot;: &quot;uint64_t&quot;,
+              &quot;param_types&quot;: [
+                &quot;float&quot;
+              ],
+              &quot;is_thunk&quot;: false,
+              &quot;is_purecall&quot;: false,
+              &quot;is_destructor&quot;: false,
+              &quot;live_call_count&quot;: 0,
+              &quot;accessed_offsets&quot;: [
+                {
+                  &quot;offset&quot;: &quot;0x30&quot;,
+                  &quot;offset_int&quot;: 48,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss xmm0, dword ptr [rcx + 0x30]&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x30&quot;,
+                  &quot;offset_int&quot;: 48,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;write&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss dword ptr [rcx + 0x30], xmm0&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x34&quot;,
+                  &quot;offset_int&quot;: 52,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss xmm0, dword ptr [rcx + 0x34]&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x34&quot;,
+                  &quot;offset_int&quot;: 52,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;write&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss dword ptr [rcx + 0x34], xmm0&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x38&quot;,
+                  &quot;offset_int&quot;: 56,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss xmm0, dword ptr [rcx + 0x38]&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x38&quot;,
+                  &quot;offset_int&quot;: 56,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;write&quot;,
+                  &quot;inferred_type&quot;: &quot;float&quot;,
+                  &quot;insn&quot;: &quot;movss dword ptr [rcx + 0x38], xmm0&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x48&quot;,
+                  &quot;offset_int&quot;: 72,
+                  &quot;size&quot;: 4,
+                  &quot;kind&quot;: &quot;atomic_rmw&quot;,
+                  &quot;inferred_type&quot;: &quot;atomic&quot;,
+                  &quot;insn&quot;: &quot;lock xadd dword ptr [rcx + 0x48], eax&quot;
+                },
+                {
+                  &quot;offset&quot;: &quot;0x28&quot;,
+                  &quot;offset_int&quot;: 40,
+                  &quot;size&quot;: 8,
+                  &quot;kind&quot;: &quot;read&quot;,
+                  &quot;inferred_type&quot;: &quot;uint64&quot;,
+                  &quot;insn&quot;: &quot;mov rax, qword ptr [rcx + 0x28]&quot;
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      &quot;fields&quot;: [
+        {
+          &quot;offset&quot;: &quot;0x0&quot;,
+          &quot;offset_int&quot;: 0,
+          &quot;size&quot;: 8,
+          &quot;name&quot;: &quot;vtable&quot;,
+          &quot;type&quot;: &quot;void**&quot;,
+          &quot;kind&quot;: &quot;vtable_ptr&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.984,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;0x1400031f8&quot;
+          ],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x8&quot;,
+          &quot;offset_int&quot;: 8,
+          &quot;size&quot;: 16,
+          &quot;name&quot;: &quot;pad_0x0008&quot;,
+          &quot;type&quot;: &quot;uint8_t&quot;,
+          &quot;kind&quot;: &quot;padding&quot;,
+          &quot;element_count&quot;: 16,
+          &quot;confidence&quot;: 0.0,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x18&quot;,
+          &quot;offset_int&quot;: 24,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;flt_0x0018&quot;,
+          &quot;type&quot;: &quot;float&quot;,
+          &quot;kind&quot;: &quot;float&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.99,
+          &quot;read_count&quot;: 45,
+          &quot;write_count&quot;: 15,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;87.5f&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;movss&quot;,
+            &quot;subss&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x1c&quot;,
+          &quot;offset_int&quot;: 28,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;flt_0x001C&quot;,
+          &quot;type&quot;: &quot;float&quot;,
+          &quot;kind&quot;: &quot;float&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.987,
+          &quot;read_count&quot;: 30,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;100f&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;comiss&quot;,
+            &quot;movss&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x20&quot;,
+          &quot;offset_int&quot;: 32,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;u32_0x0020&quot;,
+          &quot;type&quot;: &quot;uint32_t&quot;,
+          &quot;kind&quot;: &quot;uint32&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.928,
+          &quot;read_count&quot;: 25,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;1&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;cmp&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x24&quot;,
+          &quot;offset_int&quot;: 36,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;flags_0x0024&quot;,
+          &quot;type&quot;: &quot;uint32_t&quot;,
+          &quot;kind&quot;: &quot;bitflags&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.956,
+          &quot;read_count&quot;: 20,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;0x5&quot;,
+            &quot;5&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;test&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [
+            &quot;0x4&quot;
+          ],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x28&quot;,
+          &quot;offset_int&quot;: 40,
+          &quot;size&quot;: 8,
+          &quot;name&quot;: &quot;p_game_inventory_0x28&quot;,
+          &quot;type&quot;: &quot;Game_Inventory*&quot;,
+          &quot;kind&quot;: &quot;pointer&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.973,
+          &quot;read_count&quot;: 42,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;0x200000200&quot;,
+            &quot;0x200000200 (Game_Inventory)&quot;,
+            &quot;8589935104&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;mov&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: &quot;0x200000200&quot;,
+          &quot;child_struct_name&quot;: &quot;Game_Inventory&quot;,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x30&quot;,
+          &quot;offset_int&quot;: 48,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;flt_0x0030&quot;,
+          &quot;type&quot;: &quot;float&quot;,
+          &quot;kind&quot;: &quot;float&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.878,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;12.5f&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;movss&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x34&quot;,
+          &quot;offset_int&quot;: 52,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;flt_0x0034&quot;,
+          &quot;type&quot;: &quot;float&quot;,
+          &quot;kind&quot;: &quot;float&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.878,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;64f&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;movss&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x38&quot;,
+          &quot;offset_int&quot;: 56,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;flt_0x0038&quot;,
+          &quot;type&quot;: &quot;float&quot;,
+          &quot;kind&quot;: &quot;float&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.878,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;-8.25f&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;movss&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x3c&quot;,
+          &quot;offset_int&quot;: 60,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;pad_0x003C&quot;,
+          &quot;type&quot;: &quot;uint8_t&quot;,
+          &quot;kind&quot;: &quot;padding&quot;,
+          &quot;element_count&quot;: 4,
+          &quot;confidence&quot;: 0.0,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x40&quot;,
+          &quot;offset_int&quot;: 64,
+          &quot;size&quot;: 1,
+          &quot;name&quot;: &quot;u8_0x0040&quot;,
+          &quot;type&quot;: &quot;uint8_t&quot;,
+          &quot;kind&quot;: &quot;uint8&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.487,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;1&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;movzx&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x41&quot;,
+          &quot;offset_int&quot;: 65,
+          &quot;size&quot;: 7,
+          &quot;name&quot;: &quot;pad_0x0041&quot;,
+          &quot;type&quot;: &quot;uint8_t&quot;,
+          &quot;kind&quot;: &quot;padding&quot;,
+          &quot;element_count&quot;: 7,
+          &quot;confidence&quot;: 0.0,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x48&quot;,
+          &quot;offset_int&quot;: 72,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;atomic_0x0048&quot;,
+          &quot;type&quot;: &quot;std::atomic&lt;uint32_t&gt;&quot;,
+          &quot;kind&quot;: &quot;atomic&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.952,
+          &quot;read_count&quot;: 15,
+          &quot;write_count&quot;: 15,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;42&quot;
+          ],
+          &quot;observed_instructions&quot;: [
+            &quot;lock xadd&quot;
+          ],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x4c&quot;,
+          &quot;offset_int&quot;: 76,
+          &quot;size&quot;: 4,
+          &quot;name&quot;: &quot;pad_0x004C&quot;,
+          &quot;type&quot;: &quot;uint8_t&quot;,
+          &quot;kind&quot;: &quot;padding&quot;,
+          &quot;element_count&quot;: 4,
+          &quot;confidence&quot;: 0.0,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x50&quot;,
+          &quot;offset_int&quot;: 80,
+          &quot;size&quot;: 32,
+          &quot;name&quot;: &quot;str_0x50&quot;,
+          &quot;type&quot;: &quot;MsvcStdString&quot;,
+          &quot;kind&quot;: &quot;std_string&quot;,
+          &quot;element_count&quot;: null,
+          &quot;confidence&quot;: 0.689,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;\&quot;Valeria\&quot;&quot;
+          ],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x70&quot;,
+          &quot;offset_int&quot;: 112,
+          &quot;size&quot;: 24,
+          &quot;name&quot;: &quot;vec_0x70&quot;,
+          &quot;type&quot;: &quot;StdVector&lt;uint32_t&gt;&quot;,
+          &quot;kind&quot;: &quot;std_vector&quot;,
+          &quot;element_count&quot;: 4,
+          &quot;confidence&quot;: 0.675,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [
+            &quot;[4 items @ 0x200000400]&quot;
+          ],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        },
+        {
+          &quot;offset&quot;: &quot;0x88&quot;,
+          &quot;offset_int&quot;: 136,
+          &quot;size&quot;: 24,
+          &quot;name&quot;: &quot;pad_0x0088&quot;,
+          &quot;type&quot;: &quot;uint8_t&quot;,
+          &quot;kind&quot;: &quot;padding&quot;,
+          &quot;element_count&quot;: 24,
+          &quot;confidence&quot;: 0.0,
+          &quot;read_count&quot;: 0,
+          &quot;write_count&quot;: 0,
+          &quot;mutation_profile&quot;: &quot;unknown&quot;,
+          &quot;sample_values&quot;: [],
+          &quot;observed_instructions&quot;: [],
+          &quot;observed_bitmasks&quot;: [],
+          &quot;child_struct_addr&quot;: null,
+          &quot;child_struct_name&quot;: null,
+          &quot;user_comment&quot;: null
+        }
+      ],
+      &quot;total_accesses&quot;: 192,
+      &quot;trace_duration_s&quot;: 5.0,
+      &quot;sub_structs&quot;: {
+        &quot;0x28&quot;: &quot;Game_Inventory&quot;
+      },
+      &quot;metadata&quot;: {
+        &quot;backend&quot;: &quot;InMemoryBackend&quot;,
+        &quot;vtable_count&quot;: 1,
+        &quot;vtable_methods_analyzed&quot;: 6,
+        &quot;consensus_instances&quot;: 1
+      }
+    }
+  ],
+  &quot;edges&quot;: [
+    {
+      &quot;from&quot;: &quot;0x200000000&quot;,
+      &quot;offset&quot;: &quot;0x28&quot;,
+      &quot;to&quot;: &quot;0x200000200&quot;
+    }
+  ]
+}</pre>
+  </section>
+</div>
+<script>
+function jumpStruct(id) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  el.classList.add('flash');
+  setTimeout(() => el.classList.remove('flash'), 900);
+}
+function filterFields(q) {
+  const term = q.trim().toLowerCase();
+  document.querySelectorAll('.field-row').forEach(tr => {
+    tr.style.display = (!term || tr.dataset.search.includes(term)) ? '' : 'none';
+  });
+}
+function showTab(key, btn) {
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.code-pane').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('code-' + key).classList.add('active');
+}
+function copyActive() {
+  const pane = document.querySelector('.code-pane.active');
+  if (pane && navigator.clipboard) navigator.clipboard.writeText(pane.textContent);
+}
+</script>
+</body>
+</html>
